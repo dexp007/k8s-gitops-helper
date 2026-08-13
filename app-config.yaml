@@ -1,0 +1,5 @@
+name: my-app
+image: nginx:1.25
+port: 8080
+domain: my-app.example.com
+replicas: 3

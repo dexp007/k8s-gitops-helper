@@ -1,0 +1,50 @@
+stages:
+  - validate
+  - generate
+  - deploy
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+
+cache:
+  paths:
+    - .cache/pip/
+
+validate-config:
+  stage: validate
+  image: python:3.11-slim
+  script:
+    - pip install -r requirements.txt
+    - python -c "from k8s_gitops_helper.generator import load_config; load_config('app-config.yaml')"
+  rules:
+    - changes:
+        - app-config.yaml
+        - src/**/*.py
+
+generate-manifests:
+  stage: generate
+  image: python:3.11-slim
+  script:
+    - pip install -r requirements.txt
+    - python -m k8s_gitops_helper.cli -c app-config.yaml -o manifests/
+  artifacts:
+    paths:
+      - manifests/
+    expire_in: 1 week
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - changes:
+        - app-config.yaml
+        - src/**/*
+        - templates/**/*
+
+run-tests:
+  stage: validate
+  image: python:3.11-slim
+  script:
+    - pip install -r requirements.txt pytest
+    - pytest tests/ -v
+  rules:
+    - changes:
+        - src/**/*.py
+        - tests/**/*.py
